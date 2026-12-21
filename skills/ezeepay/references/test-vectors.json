@@ -1,0 +1,369 @@
+{
+  "note": "Expected outputs shared by scripts/ezeepay.py and references/ezeepay.ts. Check a port in another language against these.",
+  "postback_secret": "test-postback-secret",
+  "hash_secret": "test-hash-secret",
+  "signatures": [
+    {
+      "ref": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+      "signature": "d669931632e08ef3abfbd4e530a7b989",
+      "url": "https://shop.example/ezeepay/postback/0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c/d669931632e08ef3abfbd4e530a7b989"
+    },
+    {
+      "ref": "ORD-1001",
+      "signature": "f96e9f3c491dd341762c76a5bdd8a3ca",
+      "url": "https://shop.example/ezeepay/postback/ORD-1001/f96e9f3c491dd341762c76a5bdd8a3ca"
+    },
+    {
+      "ref": "probe-1766300000",
+      "signature": "20764891f101e38e17f170c76fad40f7",
+      "url": "https://shop.example/ezeepay/postback/probe-1766300000/20764891f101e38e17f170c76fad40f7"
+    },
+    {
+      "ref": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c:6f0a1b2c3d4e",
+      "signature": "2326ffe865f19c777047a81c41e9f8b5",
+      "url": "https://shop.example/ezeepay/postback/0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c:6f0a1b2c3d4e/2326ffe865f19c777047a81c41e9f8b5"
+    }
+  ],
+  "tags": [
+    {
+      "order_id": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+      "tagged": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c:fbb6b5477b20"
+    },
+    {
+      "order_id": "ORD-1001",
+      "tagged": "ORD-1001:c814a2e9e052"
+    },
+    {
+      "order_id": "probe-1766300000",
+      "tagged": "probe-1766300000:25ea15d8b247"
+    }
+  ],
+  "amounts": [
+    {
+      "amount": "1500",
+      "currency": "JMD",
+      "sends": "1500"
+    },
+    {
+      "amount": 1500,
+      "currency": "JMD",
+      "sends": "1500"
+    },
+    {
+      "amount": "1500.00",
+      "currency": "JMD",
+      "sends": "1500"
+    },
+    {
+      "amount": 1000,
+      "currency": "JMD",
+      "sends": "1000"
+    },
+    {
+      "amount": "1000000",
+      "currency": "JMD",
+      "sends": "1000000"
+    },
+    {
+      "amount": "1500.50",
+      "currency": "JMD",
+      "error": true
+    },
+    {
+      "amount": 999,
+      "currency": "JMD",
+      "error": true
+    },
+    {
+      "amount": "0",
+      "currency": "JMD",
+      "error": true
+    },
+    {
+      "amount": "20.57",
+      "currency": "USD",
+      "sends": "20.57"
+    },
+    {
+      "amount": 20.57,
+      "currency": "USD",
+      "sends": "20.57"
+    },
+    {
+      "amount": "20",
+      "currency": "USD",
+      "sends": "20"
+    },
+    {
+      "amount": "20.00",
+      "currency": "USD",
+      "sends": "20"
+    },
+    {
+      "amount": "525.67",
+      "currency": "USD",
+      "sends": "525.67"
+    },
+    {
+      "amount": "0.99",
+      "currency": "USD",
+      "sends": "0.99"
+    },
+    {
+      "amount": "20.005",
+      "currency": "USD",
+      "sends": "20.01"
+    },
+    {
+      "amount": "20.004",
+      "currency": "USD",
+      "sends": "20"
+    },
+    {
+      "amount": "19.999",
+      "currency": "USD",
+      "sends": "20"
+    },
+    {
+      "amount": "7500",
+      "currency": "usd",
+      "sends": "7500"
+    },
+    {
+      "amount": "100",
+      "currency": "EUR",
+      "error": true
+    },
+    {
+      "amount": "abc",
+      "currency": "JMD",
+      "error": true
+    },
+    {
+      "amount": "-5",
+      "currency": "USD",
+      "error": true
+    }
+  ],
+  "postbacks": [
+    {
+      "body": {
+        "OrderID": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "ResponseCode": "1",
+        "TransactionNumber": "17935ZGTF00003",
+        "ResponseDescription": "Approved"
+      },
+      "parsed": {
+        "order_id": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "paid": true,
+        "response_code": "1",
+        "transaction_number": "17935ZGTF00003",
+        "description": "Approved"
+      }
+    },
+    {
+      "body": {
+        "CustomOrderId": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "ResponseCode": 1,
+        "TransactionNumber": "17935ZGTF00003"
+      },
+      "parsed": {
+        "order_id": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "paid": true,
+        "response_code": "1",
+        "transaction_number": "17935ZGTF00003",
+        "description": ""
+      }
+    },
+    {
+      "body": {
+        "order_id": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "response_code": "1",
+        "transaction_number": "T1",
+        "response_description": "ok"
+      },
+      "parsed": {
+        "order_id": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "paid": true,
+        "response_code": "1",
+        "transaction_number": "T1",
+        "description": "ok"
+      }
+    },
+    {
+      "body": {
+        "ResponseCode": "0",
+        "ResponseDescription": "Declined",
+        "TransactionNumber": "17935ZGTF00004"
+      },
+      "parsed": {
+        "order_id": "",
+        "paid": false,
+        "response_code": "0",
+        "transaction_number": "17935ZGTF00004",
+        "description": "Declined"
+      }
+    },
+    {
+      "body": {
+        "OrderID": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "ResponseCode": "2",
+        "ResponseDescription": "Insufficient funds"
+      },
+      "parsed": {
+        "order_id": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "paid": false,
+        "response_code": "2",
+        "transaction_number": "",
+        "description": "Insufficient funds"
+      }
+    },
+    {
+      "body": {
+        "OrderID": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "ResponseCode": "yes"
+      },
+      "parsed": {
+        "order_id": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "paid": false,
+        "response_code": "yes",
+        "transaction_number": "",
+        "description": ""
+      }
+    },
+    {
+      "body": {
+        "OrderID": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "ResponseCode": " 1 "
+      },
+      "parsed": {
+        "order_id": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "paid": true,
+        "response_code": " 1 ",
+        "transaction_number": "",
+        "description": ""
+      }
+    },
+    {
+      "body": {
+        "OrderID": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "ResponseCode": "01"
+      },
+      "parsed": {
+        "order_id": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "paid": true,
+        "response_code": "01",
+        "transaction_number": "",
+        "description": ""
+      }
+    },
+    {
+      "body": {
+        "OrderID": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "ResponseCode": "1.0"
+      },
+      "parsed": {
+        "order_id": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "paid": false,
+        "response_code": "1.0",
+        "transaction_number": "",
+        "description": ""
+      }
+    },
+    {
+      "body": {
+        "OrderID": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c"
+      },
+      "parsed": {
+        "order_id": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "paid": false,
+        "response_code": "",
+        "transaction_number": "",
+        "description": ""
+      }
+    },
+    {
+      "body": {},
+      "parsed": {
+        "order_id": "",
+        "paid": false,
+        "response_code": "",
+        "transaction_number": "",
+        "description": ""
+      }
+    }
+  ],
+  "judgements": [
+    {
+      "case": "paid, body names the order",
+      "ref": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+      "signature": "d669931632e08ef3abfbd4e530a7b989",
+      "body": {
+        "OrderID": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "ResponseCode": "1",
+        "TransactionNumber": "T1"
+      },
+      "action": "paid"
+    },
+    {
+      "case": "declined, no order ID in the body",
+      "ref": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+      "signature": "d669931632e08ef3abfbd4e530a7b989",
+      "body": {
+        "ResponseCode": "0",
+        "ResponseDescription": "Declined"
+      },
+      "action": "declined"
+    },
+    {
+      "case": "no signature",
+      "ref": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+      "signature": null,
+      "body": {
+        "OrderID": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "ResponseCode": "1"
+      },
+      "action": "ignore"
+    },
+    {
+      "case": "wrong signature",
+      "ref": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+      "signature": "00000000000000000000000000000000",
+      "body": {
+        "OrderID": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "ResponseCode": "1"
+      },
+      "action": "ignore"
+    },
+    {
+      "case": "signature for another order",
+      "ref": "ORD-1001",
+      "signature": "d669931632e08ef3abfbd4e530a7b989",
+      "body": {
+        "OrderID": "ORD-1001",
+        "ResponseCode": "1"
+      },
+      "action": "ignore"
+    },
+    {
+      "case": "body names a different order",
+      "ref": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+      "signature": "d669931632e08ef3abfbd4e530a7b989",
+      "body": {
+        "OrderID": "ORD-1001",
+        "ResponseCode": "1"
+      },
+      "action": "ignore"
+    },
+    {
+      "case": "signature cut short",
+      "ref": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+      "signature": "d669931632e08ef3abfbd4e530a7b98",
+      "body": {
+        "OrderID": "0b5c6f1e-3a7d-4b8e-9c2f-1d2e3f4a5b6c",
+        "ResponseCode": "1"
+      },
+      "action": "ignore"
+    }
+  ]
+}

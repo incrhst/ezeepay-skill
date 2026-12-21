@@ -1,0 +1,13 @@
+.DS_Store
+__pycache__/
+*.pyc
+node_modules/
+# The probe's output holds a one-time token.
+ezeepay-probe.html
+# Keys never belong in this repo.
+.env
+.env.*
+# npx skills add installs skills here, including a copy of this repo's own skill.
+.agents/
+.claude/
+.serena/
