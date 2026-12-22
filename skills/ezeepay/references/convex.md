@@ -15,6 +15,7 @@ npx convex env set EZEEPAY_LICENCE_KEY_SANDBOX ...
 npx convex env set EZEEPAY_LICENCE_KEY_LIVE ...
 npx convex env set EZEEPAY_SITE https://shop.example   # the address registered with EzeePay
 npx convex env set EZEEPAY_POSTBACK_SECRET "$(openssl rand -hex 32)"
+npx convex env set EZEEPAY_HMAC_SECRET ...             # optional: the Secret Key from the EzeePay admin panel
 npx convex env set SITE_URL https://shop.example       # where buyers are sent back to
 ```
 
@@ -34,6 +35,7 @@ payments: defineTable({
   amount: v.string(),              // exactly the string sent to EzeePay
   currency: v.string(),
   status: v.union(v.literal("started"), v.literal("paid"), v.literal("declined"), v.literal("cancelled")),
+  token: v.optional(v.string()),   // for the status and replay calls; never log it
   transactionNumber: v.optional(v.string()),
   responseDescription: v.optional(v.string()),
   paidAt: v.optional(v.number()),
@@ -53,6 +55,14 @@ export const start = internalMutation({
     const ref = crypto.randomUUID();
     await ctx.db.insert("payments", { ...args, ref, status: "started" });
     return ref;
+  },
+});
+
+export const saveToken = internalMutation({
+  args: { ref: v.string(), token: v.string() },
+  handler: async (ctx, { ref, token }) => {
+    const payment = await ctx.db.query("payments").withIndex("by_ref", (q) => q.eq("ref", ref)).unique();
+    if (payment) await ctx.db.patch(payment._id, { token });
   },
 });
 
@@ -92,7 +102,7 @@ that are `paid` on an order paid by another payment: each is a double payment to
 
 ```ts
 // convex/http.ts
-import { checkoutFormHtml, judgePostback, postbackUrl, readPostbackBody, requestToken } from "./ezeepay";
+import { checkoutFormHtml, judgePostback, parsePostbackBody, postbackUrl, requestToken, verifyHmac } from "./ezeepay";
 
 const html = (body: string, status = 200) =>
   new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
@@ -127,6 +137,7 @@ http.route({
         cancelUrl: `${done}&cancelled=1`,
         site: process.env.EZEEPAY_SITE,
       });
+      await ctx.runMutation(internal.payments.saveToken, { ref, token: granted.token });
       return html(
         `<!doctype html><meta charset="utf-8"><title>Going to payment</title><p>Taking you to the secure payment page…</p>` +
           checkoutFormHtml({
@@ -148,10 +159,17 @@ http.route({
   method: "POST",
   handler: httpAction(async (ctx, req) => {
     const [ref, sig] = new URL(req.url).pathname.split("/").slice(-2).map(decodeURIComponent);
-    const verdict = await judgePostback(process.env.EZEEPAY_POSTBACK_SECRET ?? "", ref, sig, await readPostbackBody(req));
+    const raw = await req.text(); // the HMAC is over the raw body, so read it before parsing
+    const body = parsePostbackBody(raw, req.headers.get("content-type") ?? "");
+    const verdict = await judgePostback(process.env.EZEEPAY_POSTBACK_SECRET ?? "", ref, sig, body);
     if (verdict.action === "ignore") {
       console.warn("[ezeepay] postback ignored:", verdict.reason);
       return json({ status: "ignored" });
+    }
+    if (process.env.EZEEPAY_HMAC_SECRET) {
+      const hmac = await verifyHmac(process.env.EZEEPAY_HMAC_SECRET, raw, req.headers);
+      console.info("[ezeepay] HMAC", { ref, valid: hmac.valid, found: hmac.found, signed: hmac.signed });
+      // Once real postbacks have verified (references/hmac.md), alert and return "ignored" when !hmac.valid.
     }
     const status = await ctx.runMutation(internal.payments.recordPostback, {
       ref,
@@ -172,8 +190,12 @@ Notes:
 - A pay link sent by WhatsApp or SMS should open a page on the site that shows the order and the
   Pay button. Unlike a gateway that returns a hosted page URL, EzeePay cannot be reached by
   redirecting to a stored URL: every visit needs a fresh token and a posted form.
-- There is no "ask EzeePay whether it was paid" call to fall back on when a postback looks wrong.
-  The signature in the URL is the whole check.
+- If a postback doesn't arrive, a scheduled action can call `replayPostback` with the stored
+  token. It comes back through the same route.
+- For subscriptions add `/ezeepay/subscription/` and `/ezeepay/cancellation/` routes the same way,
+  with `judgeSubscriptionPostback` and `judgeCancellation`. Convex has no unique constraint: look
+  the transaction number up by index and insert it in the same mutation, which is a transaction.
+  See `references/subscriptions.md`.
 - The return page lives on the site and reads the order by its link with a query. Convex queries
   are live, so "Confirming your payment…" turns into the confirmation by itself when the postback
   lands. After two minutes of waiting, show the Pay button again.

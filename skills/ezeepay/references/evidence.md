@@ -7,6 +7,27 @@ you with `scripts/ezeepay.py probe` before relying on it.
 "Production" means QRTick's integration (a Python app that sells event tickets), with more than
 500 paid EzeePay orders by December 2026.
 
+## Checked in the sandbox, 22 December 2026, without a licence key
+
+- `POST` with a made-up key to `v1.1/custom_token/`, `v1.1/transaction/status/`,
+  `v1.1/replay_postback/`, `v1.1/subscription/create/`, `v1.1/subscription/status/` and
+  `v1.1/subscription/cancel/` answers `licence not found`, so each one exists. A path that does
+  not exist answers HTTP 200 with the text `Oops ... an error occurred`, not JSON.
+- This shows the endpoints are there and nothing more. No status, replay, subscription or signed
+  postback has been seen working.
+- A plain `GET` answers 200 on live even for a path that does not exist, so it says the host is
+  up, not that an endpoint is there.
+
+## From EzeePay's documents, not run end to end
+
+- **HMAC:** "Enabling HMAC Authentication for API Access" (undated, received December 2026).
+- **Status and replay:** "API Documentation, version 1.1, One-Time Payments Edition", December
+  2026. It says a token is at most 10 characters, but its own example has 40: don't size a column
+  by it. It shows `site: https://www.test.com`; the sandbox account checked here takes
+  `https://test.com`.
+- **Subscriptions:** "eZeePayments API Documentation", July 2025. The December 2026 edition does
+  not mention them. EzeePay's 2026 introduction lists recurring billing under its Pro plan.
+
 ## Checked in the sandbox, 21 December 2026
 
 Run with `scripts/ezeepay.py` from this skill.
@@ -46,7 +67,7 @@ Run with `scripts/ezeepay.py` from this skill.
 
 - **Postbacks arrive as JSON and as form posts,** with the order ID under `OrderID`,
   `CustomOrderId` or `order_id`.
-- **Postbacks are not signed and carry no amount.** In November 2026 the handler was changed to
+- **Postbacks were not signed (HMAC was not switched on) and carry no amount.** In November 2026 the handler was changed to
   believe a postback only when it arrives at the private signed URL issued for that order.
   Before that, a check code inside the order ID was the only defence, and a postback without
   one skipped the check.
@@ -64,8 +85,8 @@ Run with `scripts/ezeepay.py` from this skill.
 - **Transaction numbers look like** `17935ZGTF00003`. None was stored for the first 540 orders,
   which made refunds and reconciliation a search by name and amount. Store it from day one.
 - **Refunds** are requested by email to `info@ezeepayments.com`. There is no refund API.
-- **The merchant portal** (my.ezeepayments.com) is the only place to see whether a payment went
-  through, apart from the postback. Its transaction list has the date, customer name and email,
+- **The merchant portal** (my.ezeepayments.com) was the only place used to see whether a payment
+  went through, apart from the postback. Its transaction list has the date, customer name and email,
   amount, transaction number, status and reconciliation date.
 
 ## From EzeePay's integration notes, not independently checked

@@ -8,6 +8,7 @@ import sys
 import threading
 import unittest
 import urllib.parse
+from datetime import date
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -55,6 +56,49 @@ class Vectors(unittest.TestCase):
                 self.assertEqual(verdict["action"], case["action"])
 
 
+    def test_purposes(self):
+        for case in VECTORS["purposes"]:
+            self.assertEqual(ezeepay.postback_signature(SECRET, case["ref"], case["purpose"]), case["signature"])
+            for other in VECTORS["purposes"]:
+                self.assertEqual(
+                    ezeepay.verify_postback_signature(SECRET, case["ref"], case["signature"], other["purpose"]),
+                    case is other)
+
+    def test_hmac(self):
+        for case in VECTORS["hmac"]:
+            with self.subTest(case=case["case"]):
+                headers = {"ezpmnts-signature": case["header"]} if case["header"] else {}
+                args = (case["body"].encode(), headers, case["content_type"])
+                self.assertEqual(
+                    ezeepay.verify_hmac(VECTORS["hmac_secret"], *args),
+                    {"valid": case["valid"], "found": case["found"], "signed": case["signed"]})
+                self.assertFalse(ezeepay.verify_hmac("", *args)["valid"])
+                self.assertFalse(ezeepay.verify_hmac("another secret", *args)["valid"])
+
+    def test_subscription_judgements(self):
+        for case in VECTORS["subscription_judgements"]:
+            with self.subTest(case=case["case"]):
+                verdict = ezeepay.judge_subscription_postback(SECRET, case["ref"], case["signature"], case["body"])
+                self.assertEqual(verdict["action"], case["action"])
+
+    def test_end_dates(self):
+        for case in VECTORS["end_dates"]:
+            with self.subTest(case=case):
+                today = date.fromisoformat(case["today"])
+                if case.get("error"):
+                    with self.assertRaises(ezeepay.EzeePayError):
+                        ezeepay.format_end_date(case["end"], today)
+                else:
+                    self.assertEqual(ezeepay.format_end_date(case["end"], today), case["sends"])
+
+    def test_cancellation_notice(self):
+        signature = VECTORS["purposes"][2]["signature"]
+        body = {"cancellation_date": "2026-12-22 10:00:00", "transaction_number": "T1", "order_id": "EZ-1"}
+        notice = ezeepay.judge_cancellation(SECRET, "SUB-1", signature, body)
+        self.assertEqual((notice["action"], notice["transaction_number"]), ("cancelled", "T1"))
+        self.assertEqual(ezeepay.judge_cancellation(SECRET, "SUB-1", "x", body)["action"], "ignore")
+
+
 class Signatures(unittest.TestCase):
     def test_nothing_verifies_without_a_secret(self):
         ref = VECTORS["signatures"][0]["ref"]
@@ -97,6 +141,15 @@ class Form(unittest.TestCase):
         )
         self.assertNotIn("<script>", form)
         self.assertIn("<button", form)
+        self.assertNotIn("recurring", form)
+
+    def test_subscription_fields(self):
+        form = ezeepay.checkout_form_html(
+            checkout_url="https://secure.ezeepayments.com", token="t", amount="5000", currency="JMD",
+            order_id="ORD-1", customer_name="Ann", email_address="ann@example.com", subscription_id="39",
+        )
+        self.assertIn('name="recurring" value="true"', form)
+        self.assertIn('name="subscription_id" value="39"', form)
 
 
 class FakeEzeePay(BaseHTTPRequestHandler):
@@ -106,6 +159,7 @@ class FakeEzeePay(BaseHTTPRequestHandler):
     def do_POST(self):  # noqa: N802
         length = int(self.headers.get("Content-Length", 0))
         FakeEzeePay.seen = {
+            "path": self.path,
             "headers": {k.lower(): v for k, v in self.headers.items()},
             "form": dict(urllib.parse.parse_qsl(self.rfile.read(length).decode())),
         }
@@ -133,6 +187,7 @@ class TokenRequest(unittest.TestCase):
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.real = dict(ezeepay.URLS["sandbox"])
         ezeepay.URLS["sandbox"]["token"] = f"http://127.0.0.1:{cls.server.server_port}/v1/custom_token/"
+        ezeepay.URLS["sandbox"]["api"] = f"http://127.0.0.1:{cls.server.server_port}/v1.1/"
 
     @classmethod
     def tearDownClass(cls):
@@ -210,6 +265,59 @@ class TokenRequest(unittest.TestCase):
             ezeepay.site_header("live")
         self.assertEqual(ezeepay.site_header("live", "https://shop.example/"), "https://shop.example")
         self.assertEqual(ezeepay.site_header("sandbox"), "https://test.com")
+
+    ACCOUNT = dict(licence_key="key-abc", env="sandbox")
+
+    def test_transaction_status(self):
+        for text, state in (("Approved", "approved"), ("Failed", "failed"), ("Pending", "unknown")):
+            FakeEzeePay.reply = (200, {"result": {"status": 1, "transaction_status": text, "response_message": "m"}})
+            self.assertEqual(ezeepay.transaction_status(**self.ACCOUNT, token="tok"), {"state": state, "message": "m"})
+        self.assertEqual(FakeEzeePay.seen["path"], "/v1.1/transaction/status/")
+        self.assertEqual(FakeEzeePay.seen["form"], {"token": "tok"})
+        FakeEzeePay.reply = (200, {"result": {"status": 0, "message": "not found"}})
+        with self.assertRaises(ezeepay.EzeePayError) as caught:
+            ezeepay.transaction_status(**self.ACCOUNT, token="tok")
+        self.assertEqual(caught.exception.kind, "refused")
+
+    def test_replay(self):
+        FakeEzeePay.reply = (200, {"result": {"status": 1, "message": "replay postback successful"}})
+        ezeepay.replay_postback(**self.ACCOUNT, token="tok")
+        self.assertEqual(FakeEzeePay.seen["path"], "/v1.1/replay_postback/")
+
+    def test_create_subscription(self):
+        FakeEzeePay.reply = (200, {"result": {"status": 1, "subscription_id": "39"}})
+        made = ezeepay.create_subscription(
+            **self.ACCOUNT, amount=5000, currency="jmd", frequency="monthly", end_date="2099-12-31",
+            post_back_url="https://shop.example/s", cancellation_notification_url="https://shop.example/c")
+        self.assertEqual(made, {"subscription_id": "39", "amount": "5000", "currency": "JMD", "frequency": "monthly"})
+        self.assertEqual(FakeEzeePay.seen["path"], "/v1.1/subscription/create/")
+        self.assertEqual(FakeEzeePay.seen["form"], {
+            "amount": "5000", "currency": "JMD", "frequency": "monthly", "end_date": "31/12/2099",
+            "post_back_url": "https://shop.example/s", "cancellation_notification_url": "https://shop.example/c"})
+        FakeEzeePay.seen = {}
+        for bad in ({"frequency": "month"}, {"post_back_url": "http://shop.example/s"}, {"end_date": "2020-01-01"}):
+            with self.assertRaises(ezeepay.EzeePayError):
+                ezeepay.create_subscription(**{**self.ACCOUNT, "amount": 5000, "currency": "JMD",
+                                               "frequency": "monthly", **bad})
+        self.assertEqual(FakeEzeePay.seen, {})
+
+    def test_a_message_can_be_an_object(self):
+        FakeEzeePay.reply = (200, {"result": {"status": 0, "message": {"frequency": "not allowed"}}})
+        with self.assertRaisesRegex(ezeepay.EzeePayError, "frequency: not allowed"):
+            ezeepay.create_subscription(**self.ACCOUNT, amount=5000, currency="JMD", frequency="daily")
+
+    def test_subscription_status_and_cancel(self):
+        for text, state in (("Active", "active"), ("Cancelled by user", "cancelled"), ("Ended", "ended"), ("?", "unknown")):
+            FakeEzeePay.reply = (200, {"result": {"status": 1, "message": text}})
+            self.assertEqual(ezeepay.subscription_status(**self.ACCOUNT, transaction_number="T1")["state"], state)
+        self.assertEqual(FakeEzeePay.seen["form"], {"TransactionNumber": "T1"})
+        FakeEzeePay.reply = (200, {"result": {"status": 1, "message": "Cancel subscription was successful."}})
+        self.assertIn("successful", ezeepay.cancel_subscription(**self.ACCOUNT, transaction_number="T1"))
+        self.assertEqual(FakeEzeePay.seen["path"], "/v1.1/subscription/cancel/")
+        FakeEzeePay.reply = (503, b"")
+        with self.assertRaises(ezeepay.EzeePayError) as caught:
+            ezeepay.cancel_subscription(**self.ACCOUNT, transaction_number="T1")
+        self.assertEqual(caught.exception.kind, "unavailable")
 
     def test_health(self):
         FakeEzeePay.reply = (200, {})
