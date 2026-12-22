@@ -31,6 +31,8 @@ EZEEPAY_LICENCE_KEY_SANDBOX=...
 EZEEPAY_LICENCE_KEY_LIVE=...
 EZEEPAY_SITE=https://shop.example   # the address registered with EzeePay; unused in the sandbox
 EZEEPAY_POSTBACK_SECRET=...         # openssl rand -hex 32
+EZEEPAY_HMAC_SECRET=...             # optional: the Secret Key from the EzeePay admin panel
+EZEEPAY_HMAC_REQUIRED=              # set to 1 only after real postbacks have verified
 APP_URL=https://shop.example        # base for callback URLs; never taken from the request
 ```
 
@@ -50,6 +52,7 @@ export const payments = pgTable("payments", {
   amount: text("amount").notNull(),           // exactly the string sent to EzeePay
   currency: text("currency").notNull(),
   status: text("status").notNull().default("started"), // started | paid | declined | cancelled
+  token: text("token"),                       // for the status and replay calls; never log it
   transactionNumber: text("transaction_number"),
   responseDescription: text("response_description"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -90,6 +93,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ link: 
       cancelUrl: `${base}/pay/${link}/done?cancelled=1`,
       site: process.env.EZEEPAY_SITE,
     });
+    await db.update(payments).set({ token: granted.token }).where(eq(payments.id, payment.id));
     const form = checkoutFormHtml({
       checkoutUrl: granted.checkoutUrl,
       token: granted.token,
@@ -117,15 +121,24 @@ form on `page.tsx` is a plain `<form method="post" action="start">`, it works wi
 
 ```ts
 // src/app/api/webhooks/ezeepay/[ref]/[sig]/route.ts
-import { judgePostback, readPostbackBody } from "@/lib/ezeepay";
+import { judgePostback, parsePostbackBody, verifyHmac } from "@/lib/ezeepay";
 
 export async function POST(req: Request, { params }: { params: Promise<{ ref: string; sig: string }> }) {
   const { ref, sig } = await params;
-  const verdict = await judgePostback(process.env.EZEEPAY_POSTBACK_SECRET ?? "", ref, sig, await readPostbackBody(req));
+  const raw = await req.text(); // the HMAC is over the raw body, so read it before parsing
+  const body = parsePostbackBody(raw, req.headers.get("content-type") ?? "");
+  const verdict = await judgePostback(process.env.EZEEPAY_POSTBACK_SECRET ?? "", ref, sig, body);
 
   if (verdict.action === "ignore") {
     console.warn("[ezeepay] postback ignored:", verdict.reason);
     return Response.json({ status: "ignored" });
+  }
+
+  if (process.env.EZEEPAY_HMAC_SECRET) {
+    const hmac = await verifyHmac(process.env.EZEEPAY_HMAC_SECRET, raw, req.headers);
+    if (!hmac.valid) console.error("[ezeepay] HMAC did not verify", { ref, found: hmac.found }); // alert a person
+    else console.info("[ezeepay] HMAC ok", { ref, signed: hmac.signed });
+    if (!hmac.valid && process.env.EZEEPAY_HMAC_REQUIRED === "1") return Response.json({ status: "ignored" });
   }
 
   if (verdict.action === "declined") {
@@ -166,6 +179,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ ref: st
   payment to refund.
 - If `afterPayment` throws, the response is a 500 but the order is already paid. Make it
   retryable from an admin screen, not dependent on EzeePay sending the postback again.
+
+- Leave `EZEEPAY_HMAC_REQUIRED` unset until `references/hmac.md` steps 1 to 3 are done.
+- A cron route that calls `replayPostback` for payments still `started` after a few minutes
+  recovers lost postbacks. They come back through this same route.
+
+## Subscriptions
+
+Add two routes beside the postback, `api/webhooks/ezeepay/subscription/[ref]/[sig]` and
+`api/webhooks/ezeepay/cancellation/[ref]/[sig]`, using `judgeSubscriptionPostback` and
+`judgeCancellation`. Tables, rules and the order of steps are in `references/subscriptions.md`.
 
 ## Return page
 

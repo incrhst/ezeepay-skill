@@ -365,5 +365,202 @@
       },
       "action": "ignore"
     }
+  ],
+  "hmac_secret": "TestHmacSecret0123456789TestHmacSecret0123456789TestHmacSecret0123456789",
+  "hmac": [
+    {
+      "case": "header over the body as received",
+      "content_type": "application/json",
+      "body": "{ \"ResponseCode\": \"1\", \"CustomOrderId\": \"ORD-1001\" }",
+      "header": "004a0ff6976d38217f3eea5958e4985da8e507b8293bd79271604e10e076125f",
+      "valid": true,
+      "found": true,
+      "signed": "raw"
+    },
+    {
+      "case": "upper-case signature",
+      "content_type": "application/json",
+      "body": "{ \"ResponseCode\": \"1\", \"CustomOrderId\": \"ORD-1001\" }",
+      "header": "004A0FF6976D38217F3EEA5958E4985DA8E507B8293BD79271604E10E076125F",
+      "valid": true,
+      "found": true,
+      "signed": "raw"
+    },
+    {
+      "case": "form body, header",
+      "content_type": "application/x-www-form-urlencoded",
+      "body": "ResponseCode=1&ResponseDescription=Approved+%2F+OK%2A%7E&CustomOrderId=ORD-1001",
+      "header": "05eb38a54a6b74c486eb66873b359e669021fdde11574594b86ddc6c6a1764d7",
+      "valid": true,
+      "found": true,
+      "signed": "raw"
+    },
+    {
+      "case": "signature inside the body, PHP JSON",
+      "content_type": "application/json",
+      "body": "{\"ResponseCode\":1,\"ResponseDescription\":\"Approved caf\\u00e9 \\/ OK\",\"TransactionNumber\":\"T1\",\"CustomOrderId\":\"ORD-1001\",\"EZPMNTS-Signature\":\"b4fbe9f2de8960128c641abc8ce548bf05e1df074643ab38f6be18e4a9ded6ea\"}",
+      "header": null,
+      "valid": true,
+      "found": true,
+      "signed": "json-php"
+    },
+    {
+      "case": "signature inside the body, plain JSON",
+      "content_type": "application/json",
+      "body": "{\"ResponseCode\":1,\"ResponseDescription\":\"Approved caf\\u00e9 \\/ OK\",\"TransactionNumber\":\"T1\",\"CustomOrderId\":\"ORD-1001\",\"EZPMNTS-Signature\":\"22bf63282c98afcd1f79d0fd82dcb8e73e1d0eeef723312008020c7b97df2b06\"}",
+      "header": null,
+      "valid": true,
+      "found": true,
+      "signed": "json"
+    },
+    {
+      "case": "signature inside a form body",
+      "content_type": "application/x-www-form-urlencoded",
+      "body": "ResponseCode=1&ResponseDescription=Approved+%2F+OK%2A%7E&CustomOrderId=ORD-1001&EZPMNTS-Signature=05eb38a54a6b74c486eb66873b359e669021fdde11574594b86ddc6c6a1764d7",
+      "header": null,
+      "valid": true,
+      "found": true,
+      "signed": "form"
+    },
+    {
+      "case": "JSON body, signature over the form",
+      "content_type": "application/json",
+      "body": "{\"ResponseCode\":1,\"CustomOrderId\":\"ORD-1001\"}",
+      "header": "af8f4c2b80f8686554122cd74c0335d0769a144243aef1f2f2dc7cb984201c1a",
+      "valid": true,
+      "found": true,
+      "signed": "form"
+    },
+    {
+      "case": "changed after signing",
+      "content_type": "application/json",
+      "body": "{ \"ResponseCode\": \"0\", \"CustomOrderId\": \"ORD-1001\" }",
+      "header": "004a0ff6976d38217f3eea5958e4985da8e507b8293bd79271604e10e076125f",
+      "valid": false,
+      "found": true,
+      "signed": ""
+    },
+    {
+      "case": "no signature",
+      "content_type": "application/json",
+      "body": "{ \"ResponseCode\": \"1\", \"CustomOrderId\": \"ORD-1001\" }",
+      "header": null,
+      "valid": false,
+      "found": false,
+      "signed": ""
+    },
+    {
+      "case": "not a signature",
+      "content_type": "application/json",
+      "body": "{ \"ResponseCode\": \"1\", \"CustomOrderId\": \"ORD-1001\" }",
+      "header": "é",
+      "valid": false,
+      "found": true,
+      "signed": ""
+    },
+    {
+      "case": "empty body",
+      "content_type": "application/json",
+      "body": "",
+      "header": "2e785bff1dd10c1c37e280b56ee36f9016587f332b2e8cfc0584646d862118c3",
+      "valid": false,
+      "found": true,
+      "signed": ""
+    }
+  ],
+  "purposes": [
+    {
+      "purpose": "postback",
+      "ref": "SUB-1",
+      "signature": "4316b2735f3d4d8a857cd4f3c443449d"
+    },
+    {
+      "purpose": "subscription",
+      "ref": "SUB-1",
+      "signature": "9af418e9ab278f7f635c39de3fb1aeae"
+    },
+    {
+      "purpose": "cancellation",
+      "ref": "SUB-1",
+      "signature": "51eaccce0139662d91c319bd4cc4a682"
+    }
+  ],
+  "subscription_judgements": [
+    {
+      "case": "renewal paid, body names EzeePay's own order",
+      "ref": "SUB-1",
+      "signature": "9af418e9ab278f7f635c39de3fb1aeae",
+      "body": {
+        "CustomOrderId": "EZ-99",
+        "ResponseCode": 1,
+        "TransactionNumber": "T2"
+      },
+      "action": "paid"
+    },
+    {
+      "case": "renewal declined",
+      "ref": "SUB-1",
+      "signature": "9af418e9ab278f7f635c39de3fb1aeae",
+      "body": {
+        "ResponseCode": "5"
+      },
+      "action": "declined"
+    },
+    {
+      "case": "paid without a transaction number",
+      "ref": "SUB-1",
+      "signature": "9af418e9ab278f7f635c39de3fb1aeae",
+      "body": {
+        "ResponseCode": "1"
+      },
+      "action": "review"
+    },
+    {
+      "case": "signature for a one-time payment",
+      "ref": "SUB-1",
+      "signature": "4316b2735f3d4d8a857cd4f3c443449d",
+      "body": {
+        "ResponseCode": "1",
+        "TransactionNumber": "T2"
+      },
+      "action": "ignore"
+    },
+    {
+      "case": "no signature",
+      "ref": "SUB-1",
+      "signature": null,
+      "body": {
+        "ResponseCode": "1",
+        "TransactionNumber": "T2"
+      },
+      "action": "ignore"
+    }
+  ],
+  "end_dates": [
+    {
+      "end": "2027-02-01",
+      "today": "2026-12-22",
+      "sends": "01/02/2027"
+    },
+    {
+      "end": "2026-12-23",
+      "today": "2026-12-22",
+      "sends": "23/12/2026"
+    },
+    {
+      "end": "2026-12-22",
+      "today": "2026-12-22",
+      "error": true
+    },
+    {
+      "end": "2027-02-30",
+      "today": "2026-12-22",
+      "error": true
+    },
+    {
+      "end": "31/12/2027",
+      "today": "2026-12-22",
+      "error": true
+    }
   ]
 }

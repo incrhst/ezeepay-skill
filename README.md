@@ -21,9 +21,14 @@ supports.
 ## What it covers
 
 - The token request, the checkout form and the three callback URLs.
-- **Postbacks you can trust.** EzeePay does not sign its postbacks and they carry no amount, so
+- **Postbacks you can trust.** Postbacks carry no amount and are unsigned by default, so
   the skill shows how to give each payment a private, signed postback URL and fulfil an order
   exactly once.
+- **HMAC.** Checking EzeePay's optional `EZPMNTS-Signature`, and rolling it out without rejecting
+  real payments.
+- **Lost postbacks.** Asking EzeePay for a payment's status, or for the postback again.
+- **Subscriptions.** Creating, renewing, checking and cancelling recurring payments. Built from
+  EzeePay's documents and not yet run end to end; the guide lists what to test first.
 - Amount formats for JMD and USD, fees, and per-account caps.
 - Return, cancel and "confirming your payment" pages that cannot be tricked into marking an
   order paid.
@@ -37,8 +42,10 @@ supports.
 | File | Use |
 |---|---|
 | [`skills/ezeepay/SKILL.md`](skills/ezeepay/SKILL.md) | The guide. |
-| [`scripts/ezeepay.py`](skills/ezeepay/scripts/ezeepay.py) | Python reference (standard library only), plus `probe` and `health` commands. |
+| [`scripts/ezeepay.py`](skills/ezeepay/scripts/ezeepay.py) | Python reference (standard library only), plus `probe`, `hmac` and `health` commands. |
 | [`references/ezeepay.ts`](skills/ezeepay/references/ezeepay.ts) | TypeScript reference on `fetch` and WebCrypto: Node 20+, Next.js, Convex, Workers, Deno, Bun. |
+| [`references/hmac.md`](skills/ezeepay/references/hmac.md) | EzeePay's own signature: setup, checking, rollout. |
+| [`references/subscriptions.md`](skills/ezeepay/references/subscriptions.md) | Recurring billing. |
 | [`references/nextjs.md`](skills/ezeepay/references/nextjs.md) | Where the pieces go in a Next.js App Router app with Postgres. |
 | [`references/convex.md`](skills/ezeepay/references/convex.md) | Where the pieces go on Convex. |
 | [`references/test-vectors.json`](skills/ezeepay/references/test-vectors.json) | Expected outputs, for checking a port in another language. |

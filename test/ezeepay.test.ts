@@ -199,3 +199,99 @@ test("readPostbackBody takes JSON and form bodies", async () => {
     OrderID: "ORD-1", ResponseCode: "1", ResponseDescription: "Approved OK",
   });
 });
+
+// ── HMAC, status and subscriptions ─────────────────────────────────────────
+
+test("purposes keep postback URLs apart", async () => {
+  for (const c of vectors.purposes) {
+    assert.equal(await ezeepay.postbackSignature(SECRET, c.ref, c.purpose), c.signature);
+    for (const other of vectors.purposes) {
+      assert.equal(await ezeepay.verifyPostbackSignature(SECRET, c.ref, c.signature, other.purpose), c === other);
+    }
+  }
+});
+
+test("EzeePay signatures verify as the vectors say", async () => {
+  for (const c of vectors.hmac) {
+    const headers = new Headers({ "Content-Type": c.content_type });
+    if (c.header) headers.set("ezpmnts-signature", c.header);
+    assert.deepEqual(await ezeepay.verifyHmac(vectors.hmac_secret, c.body, headers),
+      { valid: c.valid, found: c.found, signed: c.signed }, c.case);
+    assert.equal((await ezeepay.verifyHmac("", c.body, headers)).valid, false);
+    assert.equal((await ezeepay.verifyHmac("another secret", c.body, headers)).valid, false);
+  }
+});
+
+test("subscription postbacks and cancellations are judged", async () => {
+  for (const c of vectors.subscription_judgements) {
+    const verdict = await ezeepay.judgeSubscriptionPostback(SECRET, c.ref, c.signature, c.body);
+    assert.equal(verdict.action, c.action, c.case);
+  }
+  const body = { cancellation_date: "2026-12-22 10:00:00", transaction_number: "T1", order_id: "EZ-1" };
+  const notice = await ezeepay.judgeCancellation(SECRET, "SUB-1", vectors.purposes[2].signature, body);
+  assert.deepEqual([notice.action, notice.transactionNumber], ["cancelled", "T1"]);
+  assert.equal((await ezeepay.judgeCancellation(SECRET, "SUB-1", "x", body)).action, "ignore");
+});
+
+test("end dates match the vectors", () => {
+  for (const c of vectors.end_dates) {
+    if (c.error) assert.throws(() => ezeepay.formatEndDate(c.end, c.today), isEzeePayError("invalid"), c.end);
+    else assert.equal(ezeepay.formatEndDate(c.end, c.today), c.sends);
+  }
+});
+
+const ACCOUNT = { licenceKey: "key-abc", env: "sandbox" as const };
+
+test("transaction status and replay", async () => {
+  for (const [text, state] of [["Approved", "approved"], ["Failed", "failed"], ["Pending", "unknown"]]) {
+    stubFetch(200, { result: { status: 1, transaction_status: text, response_message: "m" } });
+    assert.deepEqual(await ezeepay.transactionStatus({ ...ACCOUNT, token: "tok" }), { state, message: "m" });
+  }
+  assert.equal(seen!.url, "https://api-test.ezeepayments.com/v1.1/transaction/status/");
+  assert.deepEqual(seen!.form, { token: "tok" });
+  stubFetch(200, { result: { status: 0, message: "not found" } });
+  await assert.rejects(ezeepay.transactionStatus({ ...ACCOUNT, token: "tok" }), isEzeePayError("refused"));
+  stubFetch(200, { result: { status: 1, message: "replay postback successful" } });
+  await ezeepay.replayPostback({ ...ACCOUNT, token: "tok" });
+  assert.equal(seen!.url, "https://api-test.ezeepayments.com/v1.1/replay_postback/");
+});
+
+test("create, check and cancel a subscription", async () => {
+  stubFetch(200, { result: { status: 1, subscription_id: "39" } });
+  const wanted = { ...ACCOUNT, amount: 5000, currency: "jmd", frequency: "monthly" as const };
+  assert.deepEqual(
+    await ezeepay.createSubscription({ ...wanted, endDate: "2099-12-31", postBackUrl: "https://shop.example/s" }),
+    { subscriptionId: "39", amount: "5000", currency: "JMD", frequency: "monthly" },
+  );
+  assert.equal(seen!.url, "https://api-test.ezeepayments.com/v1.1/subscription/create/");
+  assert.deepEqual(seen!.form, {
+    amount: "5000", currency: "JMD", frequency: "monthly", end_date: "31/12/2099", post_back_url: "https://shop.example/s",
+  });
+  stubFetch(200, { result: { status: 0, message: { frequency: "not allowed" } } });
+  await assert.rejects(ezeepay.createSubscription(wanted), /frequency: not allowed/);
+  stubFetch(200, {});
+  await assert.rejects(ezeepay.createSubscription({ ...wanted, frequency: "month" as never }), isEzeePayError("invalid"));
+  await assert.rejects(ezeepay.createSubscription({ ...wanted, postBackUrl: "http://shop.example/s" }), isEzeePayError("invalid"));
+  assert.equal(seen, null);
+
+  for (const [text, state] of [["Active", "active"], ["Cancelled by user", "cancelled"], ["Ended", "ended"], ["?", "unknown"]]) {
+    stubFetch(200, { result: { status: 1, message: text } });
+    assert.equal((await ezeepay.subscriptionStatus({ ...ACCOUNT, transactionNumber: "T1" })).state, state);
+  }
+  assert.deepEqual(seen!.form, { TransactionNumber: "T1" });
+  stubFetch(200, { result: { status: 1, message: "Cancel subscription was successful." } });
+  assert.match(await ezeepay.cancelSubscription({ ...ACCOUNT, transactionNumber: "T1" }), /successful/);
+  assert.equal(seen!.url, "https://api-test.ezeepayments.com/v1.1/subscription/cancel/");
+  stubFetch(503, "");
+  await assert.rejects(ezeepay.cancelSubscription({ ...ACCOUNT, transactionNumber: "T1" }), isEzeePayError("unavailable"));
+});
+
+test("the checkout form can start a subscription", () => {
+  const base = {
+    checkoutUrl: ezeepay.URLS.sandbox.checkout, token: "t", amount: "5000", currency: "JMD",
+    orderId: "ORD-1", customerName: "Ann", emailAddress: "ann@example.com",
+  };
+  assert.ok(!ezeepay.checkoutFormHtml(base).includes("recurring"));
+  const form = ezeepay.checkoutFormHtml({ ...base, subscriptionId: "39" });
+  assert.ok(form.includes('name="recurring" value="true"') && form.includes('name="subscription_id" value="39"'));
+});
